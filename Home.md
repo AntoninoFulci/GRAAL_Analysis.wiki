@@ -40,6 +40,7 @@ numerata su un nome di pacchetto pulito:
 | `03_analysis/` | `analysis` |
 | `04_mc_simulation/` | `mc_simulation` |
 | `05_analysis_bdt/` | `analysis_bdt` |
+| `06_plots/` | `plots` |
 
 Questa mappatura esiste solo dopo un'installazione editable:
 
@@ -49,15 +50,20 @@ pip install -e .
 
 Senza, ogni `python -m <pacchetto>...` fallisce con `ModuleNotFoundError`. Lo
 script `run_pipeline.sh` lo sa e non lascia scoprire il problema a metà
-esecuzione: fa un preflight check (`import mc_simulation, analysis,
-analysis_bdt, event_selector`) prima di lanciare qualunque fase e si ferma
-subito, con un messaggio che dice esattamente cosa fare, se l'import fallisce.
+esecuzione: prova a importare tutti i pacchetti della tabella qui sopra prima
+di lanciare qualunque fase, e se anche uno solo manca si ferma subito, con un
+messaggio che dice esattamente cosa fare. Il controllo li elenca tutti apposta:
+lo stage dei plot è l'ultimo della catena, e senza `plots` nel preflight
+l'errore salterebbe fuori dopo ore di ricostruzione invece che in partenza.
 Vedi [Pipeline](pipeline) per il testo esatto.
 
-## Le sette fasi
+Nota per chi aggiorna un clone già esistente: l'installazione editable registra
+i pacchetti una volta sola, quindi un `git pull` che ne aggiunge uno nuovo non
+basta — va rifatto `pip install -e .`.
 
-`run_pipeline.sh` è stato ricostruito di recente in sette fasi numerate,
-eseguite in quest'ordine:
+## Le otto fasi
+
+`run_pipeline.sh` esegue la catena in otto fasi numerate, in quest'ordine:
 
 | # | Fase | Cartella | Da → a |
 |---|------|----------|--------|
@@ -68,11 +74,13 @@ eseguite in quest'ordine:
 | 5 | Grid search iper-parametri | `05_analysis_bdt/` | → `best_hyperparams.json` |
 | 6 | Training BDT stage-1 | `05_analysis_bdt/` | → modello + soglia |
 | 7 | Ricostruzione | `03_analysis/` | `selected/` → `analyzed/` (chi2 **e** BDT) |
+| 8 | Plot | `06_plots/` | `analyzed/` → `06_plots/plots/` (Dalitz + masse) |
 
-La ricostruzione è l'ultima fase perché il run con gate BDT ha bisogno del
-modello addestrato, che esiste solo dopo la fase 6 — vedi
-[Pipeline](pipeline) per il dettaglio di ogni fase, dei flag e della logica
-di riuso.
+L'ordine non è arbitrario: la ricostruzione sta dopo il training perché il run
+con gate BDT ha bisogno del modello, che esiste solo dopo la fase 6; e i plot
+stanno in fondo perché confrontano le due ricostruzioni, quindi le vogliono
+entrambe. Vedi [Pipeline](pipeline) per il dettaglio di ogni fase, dei flag e
+della logica di riuso.
 
 ## Dove andare da qui
 
@@ -81,5 +89,5 @@ di riuso.
 - [Formati dati](data-formats) — la lineage degli alberi ROOT, da `h70`
   grezzo fino a `reco_eta_pi0_chi2`/`reco_eta_pi0_bdt`.
 - [Testing](testing) — la suite pytest e il collaudo con `test_data/`.
-- Le pagine `01_`…`05_` — una per cartella, con il dettaglio dei cut, della
-  fisica di ricostruzione e delle feature BDT.
+- Le pagine `01_`…`06_` — una per cartella, con il dettaglio dei cut, della
+  fisica di ricostruzione, delle feature BDT e dei plot.
