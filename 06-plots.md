@@ -1,7 +1,7 @@
 # 06 — Plot
 
 `06_plots/` è l'ultima fase della pipeline: prende i due alberi scritti
-dalla ricostruzione (fase 7, [Analisi](03-analysis)) e disegna il Dalitz
+dalla ricostruzione (fase 7, [Analisi](05-reconstruction)) e disegna il Dalitz
 plot M(η p) vs M(π⁰ p), colorato con `colz`, una volta per la ricostruzione
 solo-chi2 e una per quella con gate BDT — così il confronto fra le due, che
 è l'intero motivo per cui esistono due ricostruzioni, si vede direttamente.
@@ -9,14 +9,14 @@ solo-chi2 e una per quella con gate BDT — così il confronto fra le due, che
 ## Il pacchetto: `kinematics.py` puro, `dalitz.py` con ROOT
 
 La cartella espone due moduli con responsabilità nettamente separate, sullo
-stesso principio già visto in [03 — Analisi](03-analysis) per
+stesso principio già visto in [05 — Ricostruzione](05-reconstruction) per
 `reco_core.py`/`reco_physics.py`:
 
 - **`kinematics.py`** — nessun `import ROOT`, nessun I/O: aritmetica su
   array numpy `(4,)` `[px, py, pz, E]`. Espone `invariant_mass`, `sqrt_s`,
   `dalitz_limit`, e le costanti `M_PI0`, `M_ETA`, `M_PROTON` — che un test
   (`test_constants_match_the_reconstruction`) verifica essere identiche a
-  quelle di `03_analysis/reco_physics.py`, perché un plot in disaccordo con
+  quelle di `05_reconstruction/reco_physics.py`, perché un plot in disaccordo con
   la ricostruzione sulla massa dell'η sarebbe peggio di nessun plot.
 - **`dalitz.py`** — apre i file ROOT, riempie gli istogrammi, disegna. Fa
   `import ROOT`.
@@ -32,16 +32,16 @@ lo stesso motivo: è un guscio di I/O attorno a fisica già testata altrove.
 ## CLI
 
 ```bash
-python -m plots.dalitz --chi2 data/analyzed/reco_eta_pi0_chi2.root \
-                        --bdt  data/analyzed/reco_eta_pi0_bdt.root \
-                        [--out-dir 06_plots/plots]
+python -m plots.dalitz --chi2 results/reco/reco_eta_pi0_chi2.root \
+                        --bdt  results/reco/reco_eta_pi0_bdt.root \
+                        [--out-dir results/plots]
 ```
 
 | Flag | Effetto | Default |
 |---|---|---|
 | `--chi2` | file di `reconstruct_eta_pi0_chi2` (obbligatorio) | — |
 | `--bdt` | file di `reconstruct_eta_pi0_bdt` (obbligatorio) | — |
-| `--out-dir` | cartella di destinazione per figure e `.root` | `06_plots/plots` |
+| `--out-dir` | cartella di destinazione per figure e `.root` | `results/plots` |
 
 Entrambi i file devono avere almeno un evento: `_open_tree` solleva
 `RuntimeError` su un albero vuoto — "un istogramma vuoto si disegna lo
@@ -104,7 +104,7 @@ non portano la stessa informazione.
   indipendente dai fotoni. È l'unica delle due variabili che può essere in
   disaccordo con il fascio.
 - **`implicito`** usa il ramo `missing`, definito in
-  `03_analysis/reco_core.py` come `missing = (beam + target) - (eta + pi0)`
+  `05_reconstruction/reco_core.py` come `missing = (beam + target) - (eta + pi0)`
   (confermato anche in [Formati dati](data-formats)). Da qui l'identità
   algebrica
 
@@ -127,41 +127,40 @@ over_limit.append(mep_meas[-1] > limit)
 cioè confronta M(η p) **misurata** contro il limite cinematico W − m_π⁰ (W
 = massa invariante fascio+bersaglio). Il conteggio è **contato, non
 tagliato** — il commento nel codice lo dice esplicitamente — e viene
-stampato a fine run:
+stampato a fine run.
 
-```
-M(eta p) oltre il limite cinematico:  chi2 32.9%   BDT 32.5%
-```
+Un evento oltre questo limite non è necessariamente un errore di misurazione:
+è il segnale che qualcosa nella cinematica misurata dell'evento non torna con
+fascio e bersaglio nominali. In gran parte è risoluzione al bordo del Dalitz,
+ed è per questo che resta **contato e non tagliato**.
 
-(numeri dal run su `data/analyzed/`, un solo file ricostruito — vedi sotto).
-Un evento oltre questo limite non è necessariamente un errore di
-misurazione: è il segnale che qualcosa nella cinematica misurata dell'evento
-non torna con fascio e bersaglio nominali. Un caso concreto e più stringente
-del limite generale: confrontando direttamente l'energia dell'η ricostruita
-con quella del fotone di tagging (`eta.E() > beam.E()`) — cosa impossibile
-in γp → pηπ⁰, dove il bersaglio è fermo e contribuisce solo con la propria
-massa — succede per il **4.0%** degli eventi chi2 e il **6.9%** degli
-eventi BDT sullo stesso file (verificato leggendo direttamente l'albero;
-questo confronto specifico non è stampato dalla fase, a differenza del
-limite cinematico generale sopra — ma ogni evento con questa proprietà è
-anche oltre il limite cinematico generale, quindi è un sottoinsieme di
-quel 32.9%/32.5%). Il fatto che sia più frequente, non meno, nel campione
-filtrato dal gate BDT è la controprova che questa non è una fluttuazione
-statistica isolata: punta a un problema di associazione col tagger, non
-risolvibile né dal chi2 né dal gate BDT, perché entrambi lavorano sui
-fotoni e sul protone, non sulla scelta del fotone di fascio.
+Il caso davvero impossibile è un altro, e ora è **tagliato**: un mesone
+ricostruito con più energia del fotone di tagging. Il bersaglio è fermo e
+contribuisce solo la propria massa, quindi in γp → pηπ⁰ non può succedere. Non
+è un evento misurato male, è un evento sbagliato — quasi sempre il tagger che
+associa al trigger il fotone di fascio sbagliato, cosa che né il chi2 né il
+gate BDT possono riparare, perché entrambi guardano i fotoni e il protone e mai
+quella associazione. La ricostruzione li scarta dentro il percorso condiviso da
+entrambi i run (vedi [Ricostruzione chi2](05-reconstruction-chi2)), così le due
+analisi perdono esattamente gli stessi eventi e l'unica differenza fra loro
+resta il gate.
+
+Il contatore `eta con energia maggiore del fotone di fascio` resta nel
+riepilogo e deve leggere **0**: se non lo fa, quegli alberi sono stati
+ricostruiti prima che il taglio esistesse, e la fase 8 lo dice invece di
+lasciarlo passare.
 
 ## Fase 8 in `run_pipeline.sh`
 
 ```bash
 python -m plots.dalitz \
-    --chi2    "${ANALYZED_DIR}/reco_eta_pi0_chi2.root" \
-    --bdt     "${ANALYZED_DIR}/reco_eta_pi0_bdt.root" \
-    --out-dir "06_plots/plots"
+    --chi2    "${RECO_DIR}/reco_eta_pi0_chi2.root" \
+    --bdt     "${RECO_DIR}/reco_eta_pi0_bdt.root" \
+    --out-dir "results/plots"
 ```
 
 Salta con `--skip-plots`. Se anche uno solo dei due file ricostruiti manca
-in `ANALYZED_DIR/`, la fase si salta **automaticamente**, senza errore:
+in `RECO_DIR/`, la fase si salta **automaticamente**, senza errore:
 
 ```
 [8/8] Plot — saltato: manca almeno un file ricostruito in analyzed/
@@ -181,7 +180,7 @@ messaggio chiaro sul motivo.
   flag di `run_pipeline.sh`.
 - [Formati dati](data-formats) — lo schema di `reco_eta_pi0_chi2` /
   `reco_eta_pi0_bdt`, da cui questa fase legge.
-- [03 — Analisi](03-analysis) — dove `eta`, `pi0`, `proton` e `missing`
+- [05 — Ricostruzione](05-reconstruction) — dove `eta`, `pi0`, `proton` e `missing`
   vengono scritti.
 - [Testing](testing) — perché `dalitz.py` non è coperto da pytest e
   `kinematics.py` sì.
