@@ -2,7 +2,7 @@
 
 - [Home](Home)
 - [Pipeline](pipeline)
-- [Formati dati](data-formats)
+- [Data Format](data-formats)
 - [01 — Pre-analisi](01-pre-analysis)
     - [Cuts](01-pre-analysis-cuts)
 - [02 — Selezione eventi](02-event-selector)
@@ -12,5 +12,11 @@
 - [05 — Ricostruzione](05-reconstruction)
     - [Accoppiamento chi2](05-reconstruction-chi2)
     - [Gate BDT](05-reconstruction-bdt-gate)
+    - [Fit cinematico](05-reconstruction-kinematic-fit)
 - [06 — Plot](06-plots)
 - [Testing](testing)
+
+### Fisica & pubblicazioni
+
+- [Canali di fisica](physics-channels-survey)
+- [Roadmap articoli](publication-roadmap)
