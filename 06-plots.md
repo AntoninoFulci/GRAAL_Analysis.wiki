@@ -33,9 +33,12 @@ Per entrambi i campioni vengono prodotti:
 * Dalitz plot con protone **misurato**;
 * Dalitz plot con protone **implicito** ottenuto dalla massa mancante;
 * distribuzioni delle masse η e π⁰;
+* confronti raw-only delle masse η e π⁰, dopo il pairing χ² ma prima del fit
+  cinematico:
+  `massa_eta_raw_confronto.pdf` e `massa_pi0_raw_confronto.pdf`;
 * correlazione M(η) vs M(π⁰).
 
-Tutti i plot sono salvati in formato **PNG** e **PDF**. Inoltre gli istogrammi ROOT vengono salvati in `istogrammi.root` per eventuali modifiche successive senza rileggere gli alberi.
+Tutti i plot sono salvati in formato **PDF**. Inoltre gli istogrammi ROOT vengono salvati in `istogrammi.root` per eventuali modifiche successive senza rileggere gli alberi.
 
 ## Protone misurato e protone implicito
 
@@ -73,8 +76,13 @@ per misurare direttamente la risoluzione.
 
 Il fit migliora la risoluzione del Dalitz plot, ad esempio:
 
-* M(ηp): circa **52 → 10 MeV**;
-* M(π⁰p): circa **22 → 10 MeV**.
+* M(ηp): **52.2 → 9.7 MeV**;
+* M(π⁰p): **22.4 → 9.1 MeV**.
+
+Valori riprodotti su 20 000 eventi di `eta_pi0_mc.root` con il modello corrente
+(19 881 fit convergenti), usando `core_sigma` sui residui. Sono risultati di
+**closure MC**: generatore e fit condividono lo stesso modello di risoluzione.
+Non costituiscono una misura indipendente della risoluzione sui dati GRAAL.
 
 Le masse di η e π⁰ non sono usate per valutare il miglioramento perché sono già vincolate dal fit cinematico.
 

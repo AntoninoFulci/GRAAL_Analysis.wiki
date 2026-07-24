@@ -3,9 +3,16 @@
 Il fit cinematico **6C** viene applicato dopo il gate BDT e l'accoppiamento chi² sugli eventi sopravvissuti. 
 Il suo scopo è correggere le quantità misurate entro le loro risoluzioni per imporre la conservazione del quadrimpulso e le masse note di η e π⁰.
 
-Rispetto al semplice taglio sulla massa mancante, che elimina circa il **45% degli eventi** senza correggere gli errori di misura del calorimetro, il fit migliora sia il centro sia la risoluzione delle variabili cinematiche del Dalitz plot (**M(ηp)** e **M(π⁰p)**).
+Rispetto al semplice taglio sulla massa mancante, il fit usa tutte le quantità
+misurate e le loro risoluzioni per correggere le variabili cinematiche del
+Dalitz plot (**M(ηp)** e **M(π⁰p)**). La frazione di eventi rimossa dipende dal
+campione e dalla calibrazione; non viene fissata qui perché il repository non
+versiona un cut-flow che supporti un numero universale.
 
-Inoltre fornisce quadrivettori corretti evento per evento e un unico discriminante fisicamente motivato (χ² del fit o confidence level), evitando finestre di massa scelte manualmente e correggendo possibili non linearità del calorimetro.
+Inoltre fornisce quadrivettori corretti evento per evento e un discriminante
+fisicamente motivato (χ² del fit o confidence level). Non corregge da solo
+non-linearità sistematiche del calorimetro: queste devono essere assorbite da
+una calibrazione e da un modello di covarianza validato.
 
 
 ## I 6 Constraint
@@ -41,16 +48,16 @@ class FitCovariance:
     proton_P_rel: float = 0.04      # sigma_P = 4% * P
     proton_theta: float = 3°
     proton_phi: float = 2°
-    beam_E: float = 0.016           # assoluto, GeV
+    beam_E: float = 0.0067946       # sigma assoluta, GeV
 ```
 
 `FitCovariance` definisce le risoluzioni sperimentali usate dal fit:
 
 * fotoni: **10% in energia**, **5° in θ**, **3° in φ**;
 * protone: **4% in momento**, **3° in θ**, **2° in φ**;
-* fascio: **σE = 16 MeV**.
+* fascio: **FWHM = 16 MeV**, quindi **σE = 6.795 MeV**.
 
-Questi parametri determinano la calibrazione del χ² del fit: se le risoluzioni non rappresentano correttamente il rivelatore, anche il risultato del fit risulta mal calibrato.
+Questi parametri determinano la calibrazione del χ² del fit: se le risoluzioni non rappresentano correttamente il rivelatore, anche il risultato del fit risulta mal calibrato. Le risoluzioni di fotoni, protone e angoli attualmente presenti sono assunzioni legacy non ancora calibrate per energia, angolo, regione del rivelatore e periodo di presa dati.
 
 Per questo vengono verificati tramite i **pull** prima dell'utilizzo definitivo. 
 La struttura `dataclass` centralizza tutti i parametri, rendendo eventuali riscalamenti delle risoluzioni modificabili in un unico punto.
@@ -78,7 +85,10 @@ A ogni iterazione vengono ricalcolati il **Jacobiano** dei vincoli, la matrice d
 
 Il fit è limitato a 10 iterazioni: in caso di mancata convergenza o matrice singolare l'evento viene marcato come fallito e il χ² rimane alto, così da essere escluso dal taglio sulla confidence level.
 
-Poiché ci sono **6 vincoli e nessun parametro libero non misurato**, il numero di gradi di libertà è **ndf = 6**. Di conseguenza il χ² del fit segue una distribuzione χ²(6) per gli eventi corretti, permettendo di usare la **confidence level** come discriminante statistico.
+Poiché ci sono **6 vincoli indipendenti e nessun parametro libero non
+misurato**, il codice usa **ndf = 6**. Il χ² segue una distribuzione χ²(6) solo
+se modello di misura, covarianza, linearizzazione e associazione dei fotoni sono
+adeguati; l'uniformità della confidence level va quindi verificata, non assunta.
 
 
 ## Il taglio in confidence level sostituisce la massa mancante
@@ -140,4 +150,17 @@ Il controllo principale è sugli **pull**, definiti come:
 
 $(\text{valore fittato} - \text{valore vero}) / \sigma_{\text{fit}}$
 
-Per una covarianza correttamente calibrata i pull devono seguire una distribuzione **N(0,1)**: media vicina a zero indica assenza di bias, mentre una larghezza diversa da uno indica che le risoluzioni in `FitCovariance` sono sovra- o sotto-stimate e devono essere corrette.
+Per una covarianza correttamente calibrata i pull devono seguire una distribuzione **N(0,1)**: media vicina a zero indica assenza di bias, mentre una larghezza diversa da uno indica che le risoluzioni in `FitCovariance` sono sovra- o sotto-stimate.
+
+Il MC di segnale e il fit condividono oggi lo stesso modello di smearing. Questa
+procedura è quindi una **closure validation**, non una calibrazione indipendente
+del rivelatore. Il comando stampa esplicitamente questo stato e verifica anche
+uniformità della confidence level, condition number e cause dei fallimenti:
+
+```bash
+python -m reconstruction.validate_kinematic_fit --validation-mode closure
+```
+
+`--validation-mode calibration` richiede `--provenance` con identificazione del
+campione indipendente; senza provenance il comando rifiuta di dichiarare una
+calibrazione.
