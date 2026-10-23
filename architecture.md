@@ -1,87 +1,21 @@
-# Architecture
+# Architecture and ownership
 
-GRAAL Analysis is a file-oriented batch pipeline. ROOT files carry detector,
-Monte Carlo, and reconstructed events between stages. NumPy NPZ, JSON, text,
-CSV, and PDF files carry training, calibration, provenance, and reporting
-artifacts. No server process or database is involved.
+`graal_workflow` plans and executes stages, validates paths and provenance, and manages locks and publication. It performs no physics calculations. `scripts/run_pipeline.py` is its thin checkout entry point; `graal-workflow` is the installed CLI.
 
-## End-to-end flow
+| Source | Import / responsibility |
+| --- | --- |
+| `00_common/` | `graal_common`: masses, channels, beam/energy definitions, ordered features, ROOT metadata, filesystem and parallel contracts |
+| `01_pre_analysis/` | Native ROOT/C++ h70 conversion and period-dependent detector cuts |
+| `02_event_selector/` | `event_selector`: h80 → selected h85 |
+| `03_mc_simulation/` | `mc_simulation`: event generators and separate GEANT4 geometry work |
+| `04_bdt_training/` | `bdt_training`: spectra, weighted features, search, training and bundle |
+| `05_reconstruction/` | `reconstruction`: pairing, optional BDT gate, missing mass and cutflow |
+| `06_calibration/` | `calibration`: run catalogs, strip-energy calibration, measured ROOT flux and QA/cache |
+| `07_flux_studies/` | `flux_studies`: optional offline audits and experimental recovery studies |
+| `08_observable_extraction/` | `observable_extraction`: sample loading, estimators, backgrounds, systematic components and output |
+| `09_theory/` | Independent `graal_theory` package and `graal-theory` CLI |
+| `plots/` | Rendering and adapters for completed analysis products |
 
-```mermaid
-flowchart LR
-    RAW[Raw detector ROOT files] --> PRE[1. Pre-analysis]
-    PRE -->|h80| SEL[2. Event selector]
-    SEL -->|h85| BEAM[4. Beam spectrum]
-    SEL --> RECO[7. Reconstruction]
-    GEN[3. ROOT MC generators] -->|nine mc trees| FEAT[4. Stage-1 feature builder]
-    BEAM -->|beam_spectrum.npz| FEAT
-    FEAT -->|features_stage1.npz| SEARCH[5. Grid search]
-    FEAT --> TRAIN[6. BDT training]
-    SEARCH -->|best_hyperparams.json| TRAIN
-    TRAIN -->|model + threshold + provenance| GATE[Stage-1 gate]
-    GATE --> RECO
-    RECO -->|chi2 and BDT ROOT trees| PLOTS[8. Plotting]
-    PLOTS --> OUT[PDF and ROOT artifacts]
-    PRE --> CAL[Strip-energy and flux calibration]
-    MANIFEST[Run manifest] --> CAL
-    FLUX[Tagger flux ROOT file] --> CAL
-    CAL --> CALOUT[CSV + QA JSON]
-```
+[Package mapping](https://github.com/AntoninoFulci/GRAAL_Analysis/blob/main/pyproject.toml) makes numbered folders importable. [Workflow source](https://github.com/AntoninoFulci/GRAAL_Analysis/blob/main/graal_workflow) separates `models`, `paths`, `planning`, `execution`, `resources`, `artifact_manifest`, and `cli`. Calibration exposes public owners for common input validation, numerical strip calibration, native ROOT production, inspection, QA, and cache. Stage 08 separates CLI dispatch, single/period workflows, extraction, background/systematic calculations, and ROOT I/O.
 
-Stages 4–6 form the training path. Stage 7 consumes its versioned runtime
-bundle only for BDT-gated reconstruction; standard χ² reconstruction has no
-model dependency.
-
-## Package boundaries
-
-```mermaid
-flowchart TD
-    COMMON[graal_common\nphysics · I/O · calibration · Stage-1 contracts]
-    SELECTOR[event_selector]
-    MC[mc_simulation]
-    TRAIN[bdt_training\ndataset · training]
-    RECOCORE[reconstruction.core\nROOT-free event physics]
-    RECORT[reconstruction.runtime\nCLI · ROOT · model adapters]
-    PLOTCORE[plots.core\nkinematics · data adapters]
-    PLOTS[plots entry points]
-    COMMON --> SELECTOR
-    COMMON --> MC
-    COMMON --> TRAIN
-    COMMON --> RECOCORE
-    COMMON --> RECORT
-    COMMON --> PLOTCORE
-    TRAIN --> RECORT
-    RECOCORE --> RECORT
-    PLOTCORE --> PLOTS
-    RECORT --> PLOTS
-```
-
-Physical directories remain numbered so pipeline order is visible. Editable
-installation maps them to valid Python package names such as `graal_common`,
-`bdt_training`, and `reconstruction`.
-
-## Main boundaries
-
-- `00_common/` owns shared physical constants, channel and hypothesis
-  registries, photon pairing, ROOT-array helpers, calibration contracts, and
-  Stage-1 feature/artifact schemas.
-- Numbered stage directories own orchestration and adapters specific to that
-  stage.
-- `reconstruction/core/` keeps event decisions and fitting independent from
-  ROOT; `reconstruction/runtime/` owns ROOT I/O, CLI translation, and model
-  loading.
-- `plots/core/` separates reusable calculations and ROOT data conversion from
-  plot orchestration.
-- Tests enforce cross-module schemas where training output becomes runtime
-  input.
-
-## External boundaries
-
-ROOT/PyROOT is detector and reconstructed-event storage/runtime boundary.
-`uproot` and `awkward` provide array-oriented ROOT access in training and some
-plotting paths. XGBoost supplies Stage-1 classifier; NumPy, SciPy,
-scikit-learn, and matplotlib support calculation, fitting, evaluation, and
-reporting. Pipeline execution calls no remote service or API.
-
-`scripts/sync-wiki.sh` is separate from analysis execution. It uses Git and
-GitHub only when a maintainer explicitly publishes in-repository wiki.
+ROOT-free numerical cores can be tested independently; ROOT adapters enforce boundary contracts. Native resources remain in the checkout. No scheduler or generic DAG engine is required. [Workflow](workflow) describes actual order, which is not a simple ascending traversal of folder numbers.

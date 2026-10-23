@@ -1,43 +1,11 @@
-# 01 — Pre-analysis
+# Stage 01: pre-analysis
 
-Pre-analysis converts raw GRAAL detector trees into one compact ROOT file per
-run. ROOT entry point is `AnalyzeAll` in `01_pre_analysis/PreAnalysis.C`.
+[PreAnalysis.C](https://github.com/AntoninoFulci/GRAAL_Analysis/blob/main/01_pre_analysis/PreAnalysis.C), [CutManager.h](https://github.com/AntoninoFulci/GRAAL_Analysis/blob/main/01_pre_analysis/CutManager.h), and [period cuts](https://github.com/AntoninoFulci/GRAAL_Analysis/blob/main/01_pre_analysis/cuts) convert raw `h70` detector records to `h80`. [RawTrackContract.h](https://github.com/AntoninoFulci/GRAAL_Analysis/blob/main/01_pre_analysis/RawTrackContract.h) retains raw identities for later track diagnostics. The historical classification Fortran is preserved in [docs/reference/fortran](https://github.com/AntoninoFulci/GRAAL_Analysis/blob/main/docs/reference/fortran).
 
-## Responsibilities
-
-- scan raw run directories and build run-to-acquisition-period mapping;
-- load and validate graphical detector cuts;
-- read raw detector branches through generated `PreAnalysis` bindings;
-- construct beam and particle four-vectors;
-- preserve detector observables and run metadata needed downstream;
-- write tree `h80`.
-
-`PreAnalysis::Loop` classifies central and forward candidates into photons,
-protons, neutrons, pions, and deuterons. Every input entry is written after
-candidate reconstruction; tighter event topology selection belongs to stage 2.
-
-## Output
-
-Primary h80 branches:
-
-- `beam`;
-- vectors `gammas`, `protons`, `neutrons`, `deuterons`;
-- angular and detector-response vectors;
-- `Polarization`, `RunNumber`, and `Xstrip`.
-
-`AnalyzeAll(base_in, base_out, cuts_dir)` writes
-`pre_analisi_<run>.root` under output directory. Pipeline detects reusable
-outputs using broader `pre_*.root` pattern.
-
-## Pipeline invocation
+`scripts/run_preanalysis.py` runs isolated ROOT processes, applies the actual period-dependent cuts, validates accounting, and merges staged products. Events without tagger information are discarded with recorded counts. The contract checks input = written + discarded per run/state. Source identities and conversion provenance distinguish fresh h80 files from legacy fixtures.
 
 ```bash
-root -l -b -q -e \
-  'gROOT->ProcessLine(".L 01_pre_analysis/PreAnalysis.C"); AnalyzeAll("data/graal_data", "data/pre_analyzed", "01_pre_analysis/cuts");'
+python scripts/run_preanalysis.py --help
 ```
 
-Pipeline skips stage when pre-analysis files already exist unless
-`--force-preanalysis` is set.
-
-See [Detector cuts](01-pre-analysis-cuts) and
-[Data and storage](data-and-storage).
+The complete analysis launcher consumes h80 and does not perform stage 01 implicitly. Use `--require-current-preanalysis` on the launcher when fresh raw-track identity/tagger-discard provenance is required. Preserve the detector cuts and original h70 files. Zero reconstructed charge in a period with an excluded detector does not prove physical absence; see [status](status).
